@@ -1,0 +1,8 @@
+@import "tailwindcss";
+
+@media print {
+  @page { margin: 14mm; }
+  body { background: white !important; }
+  .no-print { display: none !important; }
+  .print-break { break-inside: avoid; }
+}
