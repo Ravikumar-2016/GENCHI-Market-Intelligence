@@ -20,6 +20,8 @@ export async function initLocal(): Promise<void> {
   const storage = await openStorage();
   local = createLocalApi(storage);
   await local.ensureDemo();
+  // Ask the browser not to evict our data when disk space is low (the browser may decline; it is only a request).
+  try { void navigator.storage?.persist?.(); } catch { /* ignore */ }
 }
 
 async function request<T>(method: string, url: string, body?: unknown): Promise<T> {

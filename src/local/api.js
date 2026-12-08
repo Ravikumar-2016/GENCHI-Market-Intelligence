@@ -86,6 +86,9 @@ export function createLocalApi(storage) {
     const open = S.tasks.filter((t) => t.mission_id === mid && t.status !== 'completed').length;
     if (open > 0) throw new HttpError(409, `Cannot mark the mission completed: ${open} store task(s) are not completed yet.`);
   }
+  const findDuplicate = (v, ignoreId) => S.observations.some((o) => o.id !== ignoreId && o.mission_id === v.mission_id
+    && lc(o.store_name) === lc(v.store_name) && lc(o.product_name) === lc(v.product_name) && lc(o.brand) === lc(v.brand)
+    && (o.pack_size ?? null) === (v.pack_size ?? null) && o.observed_on === v.observed_on);
   function removeObservations(pred) {
     const obsIds = new Set(S.observations.filter(pred).map((o) => o.id));
     const photoIds = S.photos.filter((p) => obsIds.has(p.observation_id)).map((p) => p.id);
@@ -195,6 +198,9 @@ export function createLocalApi(storage) {
         const { errors, value } = validateMission(body || {});
         if (Object.keys(errors).length) throw new HttpError(422, 'Validation failed.', errors);
         if (value.status === 'completed') throw new HttpError(422, 'Validation failed.', { status: 'A new mission cannot start as completed.' });
+        if (S.missions.some((m) => lc(m.title) === lc(value.title) && lc(m.company) === lc(value.company))) {
+          throw new HttpError(422, 'Validation failed.', { title: 'A mission with this title and company already exists. Choose a different title or open the existing mission.' });
+        }
         return ok(await saved(['missions', 'tasks'], () => {
           const t = now();
           const { stores, ...rest } = value;
@@ -218,6 +224,9 @@ export function createLocalApi(storage) {
         const cur = getMission(id);
         const { errors, value } = validateMission(body || {});
         if (Object.keys(errors).length) throw new HttpError(422, 'Validation failed.', errors);
+        if (S.missions.some((m) => m.id !== id && lc(m.title) === lc(value.title) && lc(m.company) === lc(value.company))) {
+          throw new HttpError(422, 'Validation failed.', { title: 'Another mission with this title and company already exists.' });
+        }
         return ok(await saved(['missions', 'tasks', 'observations'], () => {
           if (value.status === 'completed' && cur.status !== 'completed') { syncTasks(id, value.stores); assertCanComplete(id); }
           const { stores, ...rest } = value;
@@ -299,6 +308,9 @@ export function createLocalApi(storage) {
         const m = S.missions.find((x) => x.id === value.mission_id);
         if (!m) throw new HttpError(422, 'Validation failed.', { mission_id: 'Mission does not exist.' });
         if (m.status === 'completed' || m.status === 'cancelled') throw new HttpError(409, `Observations cannot be added to a ${m.status} mission.`);
+        if (!body.allow_duplicate && findDuplicate(value)) {
+          throw new HttpError(409, 'A very similar observation already exists (same store, product, brand, pack size and date). Check the existing record, or save it anyway if it is a separate observation.', { duplicate: 'true' });
+        }
         return ok(await saved(['observations', 'tasks', 'missions'], () => {
           const t = now();
           const o = { id: storage.nextId('observations'), ...value, task_id: null, is_demo: 0, created_at: t, updated_at: t };

@@ -315,3 +315,41 @@ test('malformed requests', async () => {
     assert.equal((await s.call('PATCH', '/api/missions/1/status', { status: 'x' })).status, 404);
   } finally { s.close(); }
 });
+
+test('duplicate protection: mission titles and near-identical observations', async () => {
+  const s = await startServer();
+  try {
+    const m = (await s.call('POST', '/api/missions', missionBody())).data;
+    const dupMission = await s.call('POST', '/api/missions', missionBody({ title: '  tea PRICE scan ' }));
+    assert.equal(dupMission.status, 422); assert.ok(dupMission.data.errors.title);
+    assert.equal((await s.call('POST', '/api/missions', missionBody({ company: 'Other Co' }))).status, 201); // same title, different company is allowed
+    const other = (await s.call('POST', '/api/missions', missionBody({ title: 'Another scan' }))).data;
+    assert.equal((await s.call('PUT', `/api/missions/${other.id}`, missionBody({ title: 'Tea price scan' }))).status, 422);
+
+    assert.equal((await s.call('POST', '/api/observations', obsBody(m.id))).status, 201);
+    const dup = await s.call('POST', '/api/observations', obsBody(m.id, { store_name: 'store a', price: 160 }));
+    assert.equal(dup.status, 409); assert.equal(dup.data.errors.duplicate, 'true');
+    assert.equal((await s.call('GET', `/api/observations?mission_id=${m.id}`)).data.length, 1); // nothing was saved
+    assert.equal((await s.call('POST', '/api/observations', { ...obsBody(m.id, { price: 160 }), allow_duplicate: true })).status, 201);
+    // a different date or pack size is not a duplicate
+    assert.equal((await s.call('POST', '/api/observations', obsBody(m.id, { observed_on: '2026-12-02' }))).status, 201);
+    assert.equal((await s.call('POST', '/api/observations', obsBody(m.id, { pack_size: 600 }))).status, 201);
+  } finally { s.close(); }
+});
+
+test('report executive summary is computed from the data', async () => {
+  const s = await startServer();
+  try {
+    const empty = (await s.call('POST', '/api/missions', missionBody({ title: 'Empty' }))).data;
+    const e = (await s.call('GET', `/api/reports/${empty.id}`)).data;
+    assert.deepEqual(e.summary.highlights, []);
+    const m = (await s.call('POST', '/api/missions', missionBody())).data;
+    await s.call('POST', '/api/observations', obsBody(m.id, { price: 150 }));
+    await s.call('POST', '/api/observations', obsBody(m.id, { store_name: 'Store B', price: 130, stock: 'out_of_stock' }));
+    const r = (await s.call('GET', `/api/reports/${m.id}`)).data;
+    const h = Object.fromEntries(r.summary.highlights.map((x) => [x.label, x.value]));
+    assert.equal(h.Observations, '2'); assert.equal(h['Stores covered'], '2 / 2'); assert.equal(h['Price range'], 'JPY 130 - JPY 150');
+    assert.equal(h.Availability, '50%'); assert.equal(h['Average price'], 'JPY 140');
+    assert.ok(r.summary.headline.includes('2 observations') && r.summary.headline.includes('Tea price scan'));
+  } finally { s.close(); }
+});

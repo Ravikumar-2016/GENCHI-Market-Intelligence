@@ -1,10 +1,29 @@
+# dependencies and build output
 node_modules/
 dist/
-e2e/node_modules/
-e2e/out/
-e2e/package*.json
-*.log
+
+# environment and local tooling
 .env
 .env.*
 .vercel/
+.claude/
+.vscode/
+.idea/
+.cache/
+*.log
 .DS_Store
+Thumbs.db
+
+# personal internship material must never be published with the application
+TORARU_Internship_Reports/
+Final_Submission/
+Project_Documentation/
+Day_*_Report.txt
+Final_Internship_Report_*.pdf
+*.zip
+
+# browser-test output and scratch files
+e2e/node_modules/
+e2e/out/
+e2e/package*.json
+*.tmp

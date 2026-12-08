@@ -19,6 +19,7 @@ const problems = [];
 page.on('pageerror', (e) => problems.push(`pageerror: ${e.message}`));
 page.on('console', (m) => { if (m.type() === "error" && !/status of 4(00|09|22)/.test(m.text())) problems.push(`console: ${m.text()}`); });
 page.on('dialog', (d) => d.accept());
+const yes = async () => { await page.getByTestId('confirm-yes').click(); };
 
 const dbRows = (table) => page.evaluate((t) => new Promise((res, rej) => {
   const r = indexedDB.open('genchi-market-intelligence');
@@ -39,6 +40,8 @@ check('Dashboard shows 3 demo missions', /research missions\s*3/i.test(mainText)
 check('Dashboard charts rendered', (await page.locator('.recharts-wrapper').count()) >= 3, `${await page.locator('.recharts-wrapper').count()} charts`);
 await page.screenshot({ path: path.join(OUT, 'dashboard.png'), fullPage: true });
 
+await page.keyboard.press('Tab');
+check('Keyboard: first Tab stop is the skip link', (await page.evaluate(() => document.activeElement?.textContent || '')).includes('Skip to main content'));
 // 2 Navigate every page
 for (const [label, heading] of [['Research Missions', 'Research Missions'], ['KUROKO Workspace', 'KUROKO Workspace'], ['Store Observations', 'Store Observations'], ['Market Comparison', 'Market Comparison'], ['Evidence', 'Evidence'], ['Reports', 'Reports'], ['Dashboard', 'Dashboard']]) {
   await nav(label);
@@ -96,6 +99,18 @@ check('Observation with photo saved', true);
 const obsAll = await dbRows('observations'); const phAll = await dbRows('photos'); const blobs = await dbRows('blobs');
 const testObs = obsAll.find((o) => o.product_name === 'Test Crackers');
 check('Photo stored in IndexedDB and linked to observation', !!testObs && phAll.filter((p) => p.observation_id === testObs.id).length === 1 && blobs.length === phAll.length && blobs.some((b) => b.mime === 'image/png'));
+// duplicate protection
+const countBefore = (await dbRows('observations')).length;
+await page.getByLabel('Product name').fill('Test Crackers');
+await page.getByLabel('Brand').fill('TestBrand');
+await page.getByLabel('Price', { exact: false }).first().fill('199');
+await page.getByLabel('Packaging size').fill('85');
+await page.getByLabel(/^Unit/).selectOption('g');
+await page.getByRole('button', { name: 'Save observation' }).click();
+check('Near-identical observation triggers a duplicate warning', await vis(page.getByRole('button', { name: 'Save anyway' })));
+check('Duplicate was not saved', (await dbRows('observations')).length === countBefore);
+await page.getByRole('button', { name: 'Cancel' }).first().click();
+check('Duplicate warning can be dismissed', !(await page.getByRole('button', { name: 'Save anyway' }).isVisible().catch(() => false)));
 // fake upload
 await page.getByLabel('Product name').fill('Fake Photo Product');
 await page.getByLabel('Brand').fill('TestBrand');
@@ -147,7 +162,7 @@ await page.getByLabel('Search photos').fill('Test Crackers');
 await settle();
 check('Photo search works', (await page.locator('ul img').count()) === 1);
 await page.screenshot({ path: path.join(OUT, 'evidence.png'), fullPage: true });
-await page.getByRole('button', { name: 'Delete' }).first().click();
+await page.getByRole('button', { name: 'Delete' }).first().click(); await yes();
 await page.waitForLoadState('networkidle');
 check('Photo deleted from IndexedDB', !(await dbRows('photos')).some((p) => p.original_name === 'shelf.png') && (await dbRows('blobs')).length === (await dbRows('photos')).length);
 
@@ -175,6 +190,7 @@ await page.waitForLoadState('networkidle');
 const headings = await page.locator('article h2').allInnerTexts();
 check('Report has all 10 sections', headings.length === 10, headings.map((h) => h.split('.')[0]).join(','));
 check('Report shows demo banner', await vis(page.getByText('DEMONSTRATION REPORT')));
+check('Report has an executive summary with key figures', (await page.getByText('Executive summary').count()) >= 1 && (await page.locator('article dl').count()) >= 1);
 check('Report findings present', (await page.locator('article ul').first().innerText()).length > 50 && (await page.getByText('Largest price difference').count()) === 1);
 await page.screenshot({ path: path.join(OUT, 'report.png'), fullPage: true });
 await page.emulateMedia({ media: 'print' });
@@ -188,7 +204,7 @@ await page.emulateMedia({ media: 'screen' });
 await go('/missions');
 await page.getByLabel('Search missions').fill('E2E Snack');
 await settle();
-await page.getByRole('button', { name: 'Delete' }).click();
+await page.getByRole('button', { name: 'Delete' }).click(); await yes();
 await page.waitForLoadState('networkidle');
 check('Mission deleted via UI', !(await dbRows('missions')).some((m) => /E2E/.test(m.title)));
 
@@ -198,11 +214,11 @@ const beforeReload = (await dbRows('observations')).length;
 await page.reload(); await settle();
 check('Data persists after page reload', beforeReload === 64 && (await dbRows('observations')).length === 64 && (await page.locator('tbody tr').count()) > 10, `${beforeReload} observations`);
 await go('/');
-await page.getByRole('button', { name: 'Remove demonstration data' }).click(); await settle();
+await page.getByRole('button', { name: 'Remove demonstration data' }).click(); await yes(); await settle();
 check('Remove demonstration data empties the app', (await dbRows('missions')).length === 0 && (await dbRows('blobs')).length === 0);
 await page.reload(); await settle();
 check('Removed demo data is not silently reloaded', (await dbRows('missions')).length === 0);
-await page.getByRole('button', { name: 'Reload demonstration data' }).click(); await settle();
+await page.getByRole('button', { name: 'Reload demonstration data' }).click(); await yes(); await settle();
 check('Reload demonstration data restores 3 missions, 64 observations, 20 photos', (await dbRows('missions')).length === 3 && (await dbRows('observations')).length === 64 && (await dbRows('blobs')).length === 20);
 
 // 10 Mobile

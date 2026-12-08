@@ -53,6 +53,7 @@ export interface Report {
   generatedAt: string; mission: Mission; coverage: Coverage; tasks: Task[]; storesSurveyed: StoreRow[];
   observations: (Observation & { unit_price: number | null; unit_label: string | null })[];
   analytics: Analytics; findings: string[];
+  summary: { headline: string; highlights: { label: string; value: string }[] };
   workerObservations: { comments: Comment[]; notes: { observation_id: number; store: string; product: string; notes: string; worker: string; observed_on: string }[] };
   photos: { id: number; observation_id: number; url: string; caption: string; original_name: string }[];
   photoCount: number; limitations: string[];

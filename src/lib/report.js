@@ -74,6 +74,26 @@ export function buildReport({ mission, tasks, observations, photos, comments }, 
     if (top) findings.push(`Most observed category: ${top.name} (${top.count} of ${t.observations} observations).`);
   }
 
+  // Executive summary: headline sentence and key figures, all computed from the recorded data.
+  const ps0 = analytics.priceStats;
+  const summary = t.observations === 0
+    ? { headline: 'No observations have been recorded for this mission yet, so there is nothing to summarise.', highlights: [] }
+    : {
+      headline: `This report summarises ${t.observations} observations of ${t.distinctProducts} products from ${t.stores} of ${coverage.targetCount} target stores for the mission "${mission.title}" (${mission.company}, ${mission.city}, ${mission.country}). `
+        + `${ps0 ? `Recorded prices range from ${money(ps0.min, cur)} to ${money(ps0.max, cur)} (${cur}). ` : ''}`
+        + `${analytics.availability.availablePct}% of observations were available on the shelf.`,
+      highlights: [
+        { label: 'Observations', value: String(t.observations) },
+        { label: 'Stores covered', value: `${coverage.visitedCount} / ${coverage.targetCount}` },
+        { label: 'Distinct products', value: String(t.distinctProducts) },
+        { label: 'Price range', value: ps0 ? `${money(ps0.min, cur)} - ${money(ps0.max, cur)}` : '-' },
+        { label: 'Average price', value: ps0 ? money(ps0.avg, cur) : '-' },
+        { label: 'Availability', value: `${analytics.availability.availablePct}%` },
+        { label: 'Promotions seen', value: String(t.promotions) },
+        { label: 'Photos', value: String(photos.length) },
+      ],
+    };
+
   const photoCount = photos.length;
   const obsWithPhoto = new Set(photos.map((p) => p.observation_id)).size;
   const noSize = observations.filter((o) => !o.pack_size).length;
@@ -97,7 +117,7 @@ export function buildReport({ mission, tasks, observations, photos, comments }, 
     generatedAt: new Date().toISOString(),
     mission, coverage, tasks,
     storesSurveyed: analytics.stores,
-    observations: rows, analytics, findings,
+    observations: rows, analytics, findings, summary,
     workerObservations: {
       comments,
       notes: observations.filter((o) => o.notes).map((o) => ({ observation_id: o.id, store: o.store_name, product: o.product_name, notes: o.notes, worker: o.worker_name, observed_on: o.observed_on })),

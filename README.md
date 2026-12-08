@@ -1,50 +1,59 @@
 # GENCHI Market Intelligence
 
-A prototype that turns store observations, recorded by a KUROKO (GENCHI's local human worker), into structured retail market research: research missions, observation collection with photo evidence, price and availability comparisons, charts, rule-based key findings, CSV export and a printable report.
+Live prototype: **https://genchimarketintelligence.vercel.app/**
 
-Developer: Gunti Ravi Kumar. Built during a self-directed internship at toraru Co., Ltd.
+A prototype that turns store observations, recorded by a KUROKO (GENCHI's local human worker), into structured retail market research. Built by Gunti Ravi Kumar during a self-directed internship at toraru Co., Ltd.
 
-> **All sample records are fictional demonstration data** (beverages in Tokyo, snacks in Osaka, cosmetics in Kyoto). They are labelled DEMO and are not real field research.
+> **All sample records are fictional demonstration data** (beverages in Tokyo, snacks in Osaka, cosmetics in Kyoto), labelled DEMO. They are not real field research.
 
-## What it does
-- **Dashboard:** mission counts, stores surveyed, products recorded, charts, recent activity.
-- **Research missions:** create, view, edit, delete; title, company, objective, location, category, target stores, instructions, deadline, status.
-- **KUROKO workspace:** read instructions, record observations, attach photos, comment, mark store tasks and missions complete.
-- **Store observations:** store, product, brand, category, price and currency, pack size, stock, shelf placement, promotion, date, notes; search and filters.
-- **Market comparison:** min / max / average / median price, price per standardised unit, product, brand and store comparison, store price index, availability, coverage.
-- **Evidence:** photo gallery linked to observations.
-- **Reports:** ten-section research report from fixed rules (no AI), CSV export, print or save as PDF.
+## Problem addressed
+A company abroad that wants to know how its products are priced, stocked and displayed in Japanese stores has to send staff or hire an agency. A remote KUROKO visit produces chat, video and photos, but not comparable, structured data. This prototype shows how those observations could become organised research with photo evidence. (That need is a hypothesis; no customer has validated it.)
+
+## Features
+- **Dashboard:** mission, store and product statistics, progress and deadlines, charts, recent activity, quick actions.
+- **Research missions:** create, view, edit, delete; objective, location, category, target stores, instructions, deadline, status. Duplicate titles are refused.
+- **KUROKO workspace:** research brief, store checklist, observation form on the same page, evidence attachment, comments, task and mission completion. Designed to work on a phone.
+- **Store observations:** product, brand, price and currency, pack size, stock, shelf placement, promotion, date, notes, photos; search and filters; a warning for near-identical entries.
+- **Market comparison:** min / max / average / median price, price per standard unit, product, brand and store comparison, store price index, availability, coverage, charts.
+- **Evidence:** photo gallery linked to observations, large preview, captions.
+- **Reports:** executive summary, ten numbered sections, key findings from fixed rules (no AI), limitations, CSV export, print layout for A4 / Save as PDF.
 
 ## Where data is stored
-Everything, including photographs, is stored in **your own browser** (IndexedDB). There is no server, no database server and no account, and no API key. Data is not shared between devices or browsers, and clearing the browser's site data deletes it. Use the buttons on the Dashboard to reload or remove the demonstration data.
+Everything, including photographs, is stored in **your own browser** (IndexedDB). There is no server, database service or account. Data is local to each browser: it is **not shared between users or devices** and is lost if the browser's site data is cleared. This is a single-user prototype, not a collaborative platform. The Dashboard has buttons to reload or remove the demonstration data.
 
-## No external services
-No AI or LLM, paid API, translation, OCR, image recognition, payment or login service is used. Calculations and report findings are ordinary code (`src/lib`).
+## Architecture and stack
+React 18, TypeScript, Vite, Tailwind CSS 4, Recharts, React Router, lucide-react icons. No AI, paid API, key, OCR, translation or login service. It deploys to Vercel as static files with no environment variables.
+```
+src/api.ts         pages call REST-style paths; the calls are answered locally
+src/local/         storage.js (IndexedDB), api.js (rules, filters, reports), seed.js (demo data)
+src/lib/           validate, analytics, report, csv: pure functions
+src/pages/         the seven screens;  src/ui.tsx shared design system;  src/charts.tsx charts
+test/              automated tests (Node test runner on a fake IndexedDB)
+e2e/               optional Playwright browser test
+```
+Design notes:
+- Records live in memory and are written to IndexedDB after every change; if a write fails the in-memory copy is reloaded so screen and storage cannot drift apart. The app asks the browser for persistent storage.
+- Rules (src/local/api.js): a store task completes only with at least one observation for that store; a mission completes only when all tasks are completed; completed or cancelled missions refuse observations; editing the store list keeps tasks that have observations; deleting a record deletes its photos.
+- Photos: JPEG, PNG, WebP or GIF; 5 MB each; 5 per upload; the type is verified from the first bytes, not the file name.
+- Calculations (src/lib/analytics.js): price per 100 g / kg / 100 ml / litre / piece, median, per-currency statistics (no conversion), product spread, store price index (store price / product average x 100, products seen in 2+ stores), availability %, coverage.
+- Reports: findings and the executive summary come from fixed templates filled with computed numbers; CSV is UTF-8 with BOM and neutralises formula characters.
 
-## Run locally
+## Testing (8 December 2026, Windows 11, Node 20.20, Chromium)
+- `npm test`: 23 test cases (24 reported passing including the helper file), 0 failing.
+- TypeScript check and production build: no errors.
+- Browser test (`e2e/`, Playwright, fresh profile, built site): 55 of 55 checks passed, including mission CRUD, observation with photo, duplicate warning, completion rules, filters, evidence, comparison, CSV download, ten-section report, PDF through print, persistence after reload, demo data reset, keyboard skip link and the mobile layout.
+- Earlier version for comparison: 22 reported / 50 checks.
+- **Not tested:** Firefox, Safari, real phones, screen readers or a formal accessibility audit, large data, storage quota limits, two tabs editing at once, real camera photos (a 1x1 PNG and SVG placeholders were used), HEIC, macOS and Linux. No real customer or worker has used it.
+
+## Known limitations
+Per-browser data without sync; no login or roles; one currency at a time (no conversion); HEIC photos must be converted first; browser storage quota applies; sample data is fictional; demand, pricing and in-store photography rules are unknown.
+
+## Developer setup
 Requires Node.js 20.19 or newer.
 ```
 npm install
 npm run dev        # development server
 npm run build      # type-check and production build into dist/
-npm test           # automated tests (21 cases)
+npm test           # automated tests
 ```
-
-## Deploy
-It is a static single-page app. On Vercel, import the repository; the Vite preset is detected (build `npm run build`, output `dist`). `vercel.json` rewrites all paths to `index.html`. No environment variables are needed.
-
-## Structure
-```
-src/api.ts         pages call REST-style paths; answered locally
-src/local/         storage.js (IndexedDB), api.js (rules, filters, reports), seed.js (demo data)
-src/lib/           validate, analytics, report, csv (pure functions)
-src/pages/         the seven screens
-test/              automated tests (Node test runner, fake IndexedDB)
-e2e/               optional browser test (Playwright), see e2e/README.md
-```
-
-## Tests
-The automated suite runs the real storage and API code on a fake IndexedDB: 21 test cases, all passing when last run. The optional browser test (`e2e/`) ran 50 checks in Chromium, all passing. Not tested: Firefox, Safari, real phones, accessibility audit, very large data, deployment.
-
-## Limitations
-Per-browser data; no login or roles; one currency at a time (no conversion); HEIC photos must be converted first; browser storage quota applies; two tabs editing at once are not coordinated; no real user or customer has tested it.
+Browser test: see `e2e/README.md`. Deployment: import the repository on Vercel (Vite preset, build `npm run build`, output `dist`); `vercel.json` rewrites all paths to `index.html`.
