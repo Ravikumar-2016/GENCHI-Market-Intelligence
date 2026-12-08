@@ -163,7 +163,8 @@ await settle();
 check('Photo search works', (await page.locator('ul img').count()) === 1);
 await page.screenshot({ path: path.join(OUT, 'evidence.png'), fullPage: true });
 await page.getByRole('button', { name: 'Delete' }).first().click(); await yes();
-await page.waitForLoadState('networkidle');
+await page.locator('ul img').first().waitFor({ state: 'detached', timeout: 5000 }).catch(() => undefined);
+await page.waitForLoadState('networkidle'); await page.waitForTimeout(500);
 check('Photo deleted from IndexedDB', !(await dbRows('photos')).some((p) => p.original_name === 'shelf.png') && (await dbRows('blobs')).length === (await dbRows('photos')).length);
 
 // 7 Comparison

@@ -1,9 +1,9 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { cloneElement, isValidElement, useEffect, useState, type ReactElement, type ReactNode } from 'react';
 import { AlertTriangle, CheckCircle2, Info, Loader2, X, type LucideIcon } from 'lucide-react';
 import type { MissionStatus, Stock, TaskStatus } from './types';
 
 /* ---------- Design tokens (one place, used by every page) ---------- */
-export const inputCls = 'w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 shadow-sm placeholder:text-slate-400 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200 disabled:bg-slate-100 disabled:text-slate-500';
+export const inputCls = 'w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 shadow-sm placeholder:text-slate-400 aria-[invalid=true]:border-red-500 aria-[invalid=true]:bg-red-50 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200 disabled:bg-slate-100 disabled:text-slate-500';
 export const btn = 'inline-flex items-center justify-center gap-1.5 rounded-lg px-3.5 py-2 text-sm font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400 focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-50';
 export const btnPrimary = `${btn} bg-indigo-600 text-white shadow-sm hover:bg-indigo-700`;
 export const btnSecondary = `${btn} border border-slate-300 bg-white text-slate-700 shadow-sm hover:bg-slate-50`;
@@ -69,7 +69,7 @@ export function Field({ label, error, children, hint, required }: { label: strin
   return (
     <label className="block">
       <span className="mb-1 block text-sm font-medium text-slate-700">{label}{required && <span className="text-red-500" aria-hidden="true"> *</span>}</span>
-      {children}
+      {error && isValidElement(children) ? cloneElement(children as ReactElement<Record<string, unknown>>, { 'aria-invalid': true }) : children}
       {hint && !error && <span className="mt-1 block text-xs text-slate-500">{hint}</span>}
       {error && <span role="alert" className="mt-1 block text-xs font-medium text-red-600">{error}</span>}
     </label>
@@ -176,7 +176,7 @@ export function ToastHost() {
     return () => { toastListeners.delete(l); };
   }, []);
   return (
-    <div className="no-print pointer-events-none fixed bottom-4 right-4 z-50 flex w-[min(24rem,calc(100vw-2rem))] flex-col gap-2" role="status" aria-live="polite">
+    <div className="no-print pointer-events-none fixed right-4 top-20 z-50 flex w-[min(24rem,calc(100vw-2rem))] flex-col gap-2 lg:top-4" role="status" aria-live="polite">
       {items.map((t) => {
         const Icon = t.kind === 'success' ? CheckCircle2 : t.kind === 'error' ? AlertTriangle : Info;
         const tone = t.kind === 'success' ? 'border-emerald-200 text-emerald-900' : t.kind === 'error' ? 'border-red-200 text-red-900' : 'border-slate-200 text-slate-900';

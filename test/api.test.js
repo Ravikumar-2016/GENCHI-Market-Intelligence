@@ -353,3 +353,29 @@ test('report executive summary is computed from the data', async () => {
     assert.ok(r.summary.headline.includes('2 observations') && r.summary.headline.includes('Tea price scan'));
   } finally { s.close(); }
 });
+
+test('two open tabs (two API instances on one database) never overwrite each other', async () => {
+  const tabA = await startServer();
+  const tabB = await startServer(tabA.name); // same database name = second tab of the same browser
+  try {
+    const a = await tabA.call('POST', '/api/missions', missionBody({ title: 'Created in tab A' }));
+    assert.equal(a.status, 201);
+    // tabB still holds its old, empty copy but must see tab A's record before it changes anything
+    const b = await tabB.call('POST', '/api/missions', missionBody({ title: 'Created in tab B', company: 'Other Co' }));
+    assert.equal(b.status, 201);
+    assert.notEqual(a.data.id, b.data.id);
+    const fresh = await startServer(tabA.name);
+    const titles = (await fresh.call('GET', '/api/missions')).data.map((m) => m.title).sort();
+    assert.deepEqual(titles, ['Created in tab A', 'Created in tab B']);
+    fresh.close();
+  } finally { tabA.close(); tabB.close(); }
+});
+
+test('calls are processed one at a time, so a double submit creates one mission and one refusal', async () => {
+  const s = await startServer();
+  try {
+    const [r1, r2] = await Promise.all([s.call('POST', '/api/missions', missionBody()), s.call('POST', '/api/missions', missionBody())]);
+    assert.deepEqual([r1.status, r2.status].sort(), [201, 422]);
+    assert.equal((await s.call('GET', '/api/missions')).data.length, 1);
+  } finally { s.close(); }
+});

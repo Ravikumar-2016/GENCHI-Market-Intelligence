@@ -39,11 +39,12 @@ Design notes:
 - Reports: findings and the executive summary come from fixed templates filled with computed numbers; CSV is UTF-8 with BOM and neutralises formula characters.
 
 ## Testing (8 December 2026, Windows 11, Node 20.20, Chromium)
-- `npm test`: 23 test cases (24 reported passing including the helper file), 0 failing.
+- `npm test`: 25 test cases (the runner reports 26 passing including its helper file), 0 failing. Two of them are regression tests for the multi-tab data-loss defect and for double submission.
 - TypeScript check and production build: no errors.
-- Browser test (`e2e/`, Playwright, fresh profile, built site): 55 of 55 checks passed, including mission CRUD, observation with photo, duplicate warning, completion rules, filters, evidence, comparison, CSV download, ten-section report, PDF through print, persistence after reload, demo data reset, keyboard skip link and the mobile layout.
-- Earlier version for comparison: 22 reported / 50 checks.
-- **Not tested:** Firefox, Safari, real phones, screen readers or a formal accessibility audit, large data, storage quota limits, two tabs editing at once, real camera photos (a 1x1 PNG and SVG placeholders were used), HEIC, macOS and Linux. No real customer or worker has used it.
+- Browser test `e2e/e2e.mjs` (fresh profile, built site, demonstration data): 55 of 55 checks.
+- Browser regression and audit test `e2e/audit.mjs` (fresh isolated profile, dedicated fictional records, real forms): 42 of 42 checks, covering empty states, mission creation through the form (including an incomplete form, a double click, refresh, duplicate title), observations in the workspace, completion rules, comparison figures, CSV, report, print layout, two tabs, cascade delete and a 390 px wide screen.
+- Defect found and fixed: a second open tab could overwrite records saved from the first tab (each tab kept an old copy in memory and wrote all of it back). Every change now re-reads the stored records first and calls are processed one at a time. The regression tests fail on the old code and pass on the new.
+- **Not tested:** Firefox, Safari, real phones, screen readers or a formal accessibility audit, large data, storage quota limits, real camera photos (a 1x1 PNG and SVG placeholders were used), HEIC, macOS and Linux. No real customer or worker has used it.
 
 ## Known limitations
 Per-browser data without sync; no login or roles; one currency at a time (no conversion); HEIC photos must be converted first; browser storage quota applies; sample data is fictional; demand, pricing and in-store photography rules are unknown.

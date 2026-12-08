@@ -472,14 +472,24 @@ export function createLocalApi(storage) {
   }
 
   /** Same call shape as an HTTP client: returns { status, data } and never throws for HTTP-style errors. */
-  async function call(method, url, body) {
+  // Calls run one at a time. Before any change, the records are re-read from the browser database so that a second
+  // open tab can never overwrite records saved by the first one with an out-of-date copy.
+  let queue = Promise.resolve();
+  async function run(method, url, body) {
     const u = new URL(url, 'http://local');
     const query = Object.fromEntries(u.searchParams.entries());
-    try { return await handle(method.toUpperCase(), u.pathname, query, body); }
-    catch (e) {
+    try {
+      if (method.toUpperCase() !== 'GET') await storage.reload();
+      return await handle(method.toUpperCase(), u.pathname, query, body);
+    } catch (e) {
       if (e instanceof HttpError) return { status: e.status, data: { error: e.message, ...(e.errors ? { errors: e.errors } : {}) } };
-      return { status: 500, data: { error: 'Unexpected error.' } };
+      return { status: 500, data: { error: `Unexpected error: ${e && e.message ? e.message : 'unknown'}` } };
     }
+  }
+  function call(method, url, body) {
+    const result = queue.then(() => run(method, url, body));
+    queue = result.then(() => undefined, () => undefined);
+    return result;
   }
 
   return { call, ensureDemo, reloadDemo, removeDemo };

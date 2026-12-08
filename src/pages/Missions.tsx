@@ -86,19 +86,22 @@ export function MissionsPage() {
   );
 }
 
-const emptyForm = { title: '', company: '', objective: '', country: 'Japan', city: '', category: '', target_stores: '', instructions: '', deadline: '', status: 'draft' };
+const defaultDeadline = () => { const d = new Date(); d.setDate(d.getDate() + 14); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+const makeEmptyForm = () => ({ title: '', company: '', objective: '', country: 'Japan', city: '', category: '', target_stores: '', instructions: '', deadline: defaultDeadline(), status: 'draft' });
 
 export function MissionFormPage() {
   const { id } = useParams();
   const nav = useNavigate();
   const editing = Boolean(id);
-  const [f, setF] = useState<Record<string, string>>(emptyForm);
-  const initial = useRef<Record<string, string>>(emptyForm);
+  const [f, setF] = useState<Record<string, string>>(makeEmptyForm);
+  const initial = useRef<Record<string, string>>(f);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [message, setMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState(false);
   const [loadErr, setLoadErr] = useState<string | null>(null);
+  const submitting = useRef(false);
+  const formEl = useRef<HTMLFormElement>(null);
 
   useEffect(() => {
     if (!id) return;
@@ -113,11 +116,13 @@ export function MissionFormPage() {
 
   const dirty = !saved && (Object.keys(f) as string[]).some((k) => f[k] !== initial.current[k]);
   useUnsavedWarning(dirty);
-  const set = (k: string) => (e: { target: { value: string } }) => setF((s) => ({ ...s, [k]: e.target.value }));
+  const set = (k: string) => (e: { target: { value: string } }) => { setF((s) => ({ ...s, [k]: e.target.value })); setErrors((x) => { if (!x[k]) return x; const { [k]: _gone, ...rest } = x; return rest; }); };
   const back = editing ? `/missions/${id}` : '/missions';
 
   async function submit(e: FormEvent) {
     e.preventDefault();
+    if (submitting.current) return;
+    submitting.current = true;
     setBusy(true); setErrors({}); setMessage(null);
     try {
       const res = editing ? await api.put<Mission>(`/api/missions/${id}`, f) : await api.post<Mission>('/api/missions', f);
@@ -127,10 +132,15 @@ export function MissionFormPage() {
     } catch (err) {
       if (err instanceof ApiError) {
         setErrors(err.errors || {});
-        setMessage(err.errors ? 'Please correct the highlighted fields.' : err.message);
-        toast.error(err.errors ? 'Some fields need attention.' : err.message);
-      } else { setMessage('Network error. Please try again.'); toast.error('Network error. Please try again.'); }
-    } finally { setBusy(false); }
+        setMessage(err.errors ? 'The mission was not saved. Please correct the fields marked in red.' : `The mission was not saved. ${err.message}`);
+        toast.error(err.errors ? 'Mission not saved: some fields need attention.' : err.message);
+      } else { const m = err instanceof Error ? err.message : 'unknown error'; setMessage(`The mission was not saved (${m}). Your entries are still in the form.`); toast.error('The mission was not saved.'); }
+      setTimeout(() => {
+        const bad = formEl.current?.querySelector<HTMLElement>('[aria-invalid="true"]');
+        (bad || formEl.current?.querySelector<HTMLElement>('[role="alert"]'))?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+        bad?.focus({ preventScroll: true });
+      }, 50);
+    } finally { submitting.current = false; setBusy(false); }
   }
 
   async function cancel() {
@@ -142,7 +152,7 @@ export function MissionFormPage() {
   return (
     <div className="max-w-3xl">
       <PageTitle icon={Target} title={editing ? 'Edit research mission' : 'New research mission'} subtitle="Describe what the business customer wants to learn and which stores the KUROKO should visit." />
-      <form onSubmit={submit} noValidate className="space-y-4">
+      <form ref={formEl} onSubmit={submit} noValidate className="space-y-4">
         <ErrorBanner message={message} />
         <p className="text-xs text-slate-500"><span className="text-red-500" aria-hidden="true">*</span> Required field</p>
         <Card title="Basics" subtitle="Who the research is for and where it takes place.">
@@ -173,8 +183,9 @@ export function MissionFormPage() {
             <Field label="Research instructions" error={errors.instructions}><textarea className={inputCls} rows={4} value={f.instructions} onChange={set('instructions')} maxLength={2000} /></Field>
           </div>
         </Card>
+        {message && <p role="alert" className="text-sm font-medium text-red-700">{message}</p>}
         <div className="flex flex-wrap gap-2">
-          <button className={btnPrimary} disabled={busy}>{busy ? 'Saving...' : editing ? 'Save changes' : 'Create mission'}</button>
+          <button type="submit" className={btnPrimary} disabled={busy}>{busy ? 'Saving...' : editing ? 'Save changes' : 'Create mission'}</button>
           <button type="button" className={btnSecondary} onClick={() => void cancel()}>Cancel</button>
         </div>
       </form>

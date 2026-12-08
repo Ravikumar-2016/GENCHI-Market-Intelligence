@@ -143,7 +143,7 @@ export function ObservationForm({ missions, initial, fixedMission, storeOptions 
     } catch (err) {
       if (err instanceof ApiError && err.status === 409 && err.errors?.duplicate) setDup(err.message);
       else if (err instanceof ApiError) { setErrors(err.errors || {}); setMessage(err.errors ? 'Please correct the highlighted fields.' : err.message); }
-      else setMessage('Network error. Please try again.');
+      else setMessage(`The observation was not saved (${err instanceof Error ? err.message : 'unknown error'}). Your entries are still in the form.`);
     } finally { setBusy(false); }
   }
 
