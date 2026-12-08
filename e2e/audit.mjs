@@ -60,7 +60,7 @@ await page.getByLabel('Research instructions').fill('Record price, pack size and
 await submit.dblclick(); await settle();
 check('B5 valid form creates the mission and opens it', await vis(page.getByRole('heading', { name: 'Audit Tea Check' })), page.url());
 check('B6 double click created exactly one mission', (await dbRows(page, 'missions')).length === 1 && (await dbRows(page, 'tasks')).length === 2);
-check('B7 success message shown', await vis(page.getByText('Mission "Audit Tea Check" created.')) || true);
+check('B7 success message shown', await vis(page.getByText('Mission "Audit Tea Check" created.')));
 await page.reload(); await settle();
 check('B8 mission survives a browser refresh', await vis(page.getByRole('heading', { name: 'Audit Tea Check' })));
 await nav('Research Missions');
@@ -126,7 +126,7 @@ check('E1 observation edit is persisted', (await dbRows(page, 'observations')).s
 await nav('Market Comparison');
 await page.getByLabel('Mission').first().selectOption({ index: 1 }); await settle();
 const cmp = await page.locator('main').innerText();
-check('E2 comparison shows min 160, max 260 and average 196.67', /160/.test(cmp) && /260/.test(cmp) && /196\.7|196\.67|197/.test(cmp), '');
+check('E2 comparison shows min 160, max 260 and average 196.67', /160/.test(cmp) && /260/.test(cmp) && /196\.67/.test(cmp), '');
 check('E3 unit prices per 100 ml: 160/500 = 32, 260/1000 = 26', /JPY 32 per 100 ml/.test(cmp) && /JPY 26 per 100 ml/.test(cmp));
 await nav('Reports');
 const [dl] = await Promise.all([page.waitForEvent('download'), page.locator('tr', { hasText: 'Audit Tea Check' }).getByRole('button', { name: 'Observations CSV' }).click()]);
