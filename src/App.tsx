@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { NavLink, Route, Routes, useLocation } from 'react-router-dom';
-import { BarChart3, ClipboardList, FileText, HardHat, Image as ImageIcon, LayoutDashboard, Menu, Package, X } from 'lucide-react';
+import { BarChart3, ClipboardList, FileText, HardHat, Image as ImageIcon, Info, LayoutDashboard, Menu, Package, X } from 'lucide-react';
 import Dashboard from './pages/Dashboard';
 import { MissionDetailPage, MissionFormPage, MissionsPage } from './pages/Missions';
 import Workspace from './pages/Workspace';
@@ -8,6 +8,8 @@ import ObservationsPage from './pages/Observations';
 import Comparison from './pages/Comparison';
 import Evidence from './pages/Evidence';
 import { ReportView, ReportsPage } from './pages/Reports';
+import About from './pages/About';
+import { OfficialLinks } from './links';
 import { ConfirmHost, ToastHost } from './ui';
 
 const NAV = [
@@ -18,6 +20,7 @@ const NAV = [
   { to: '/comparison', label: 'Market Comparison', icon: BarChart3 },
   { to: '/evidence', label: 'Evidence', icon: ImageIcon },
   { to: '/reports', label: 'Reports', icon: FileText },
+  { to: '/about', label: 'About', icon: Info },
 ];
 
 function Brand() {
@@ -75,8 +78,13 @@ export default function App() {
             <Route path="/evidence" element={<Evidence />} />
             <Route path="/reports" element={<ReportsPage />} />
             <Route path="/reports/:id" element={<ReportView />} />
+            <Route path="/about" element={<About />} />
             <Route path="*" element={<p className="text-slate-600">Page not found.</p>} />
           </Routes>
+          <footer className="no-print mt-10 border-t border-slate-200 pt-5 text-xs text-slate-500">
+            <p className="mb-3">GENCHI Market Intelligence is an independent internship prototype, not an official toraru product. Demonstration data is fictional.</p>
+            <OfficialLinks />
+          </footer>
         </div>
       </main>
       <ToastHost />

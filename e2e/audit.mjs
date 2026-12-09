@@ -42,6 +42,13 @@ for (const [label, h] of [['Research Missions', 'Research Missions'], ['Store Ob
   check(`A4 ${label} opens with no data`, await vis(page.getByRole('heading', { name: h, exact: true }).first()));
 }
 
+// ---- A5. Official links and About page ----
+await nav('About');
+check('A5 About page opens and says the prototype is not an official product', await vis(page.getByRole('heading', { name: 'About this prototype' })) && (await page.getByText(/not an official/i).count()) >= 1);
+const hrefs = await page.locator('footer a').evaluateAll((as) => as.map((a) => ({ h: a.href, t: a.target, r: a.rel })));
+check('A6 footer has the three official links, opening in a new tab', ['https://www.toraru.me/en', 'https://www.instagram.com/genchi_official/', 'https://www.linkedin.com/company/toraru-co-ltd'].every((u) => hrefs.some((x) => x.h === u && x.t === '_blank' && /noopener/.test(x.r))), JSON.stringify(hrefs.map((x) => x.h)));
+check('A7 the About page repeats the links', (await page.locator('main a[target="_blank"]').count()) >= 6);
+
 // ---- B. Mission creation through the real form ----
 await go('/missions/new');
 const submit = page.getByRole('button', { name: 'Create mission' });
@@ -173,6 +180,25 @@ await mp.getByLabel('Research objective').fill('Created on a phone-sized screen.
 const b = mp.getByRole('button', { name: 'Create mission' }); await b.scrollIntoViewIfNeeded(); await b.click(); await settle(mp);
 check('H1 mission can be created on a 390 px wide screen', await vis(mp.getByRole('heading', { name: 'Phone Mission' })));
 check('H2 no horizontal overflow on the phone', (await mp.evaluate(() => document.documentElement.scrollWidth - innerWidth)) <= 1);
+
+// ---- I. Every page by direct link, desktop and phone, with demonstration data loaded ----
+await go('/');
+await page.getByRole('button', { name: 'Reload demonstration data' }).click(); await yes(); await settle();
+check('I0 demonstration data can be reloaded', (await dbRows(page, 'observations')).length >= 64);
+for (const [vw, pg] of [['desktop', page], ['phone', mp]]) {
+  let ok = true; const bad = [];
+  for (const route of ['/', '/missions', '/workspace', '/observations', '/comparison', '/evidence', '/reports', '/about', '/missions/new']) {
+    await go(route, pg);
+    const h = await pg.getByRole('heading', { level: 1 }).count();
+    const over = await pg.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+    if (!h || over > 1) { ok = false; bad.push(`${route} h1=${h} overflow=${over}`); }
+  }
+  check(`I1 all pages open by direct link on ${vw} with a heading and no horizontal overflow`, ok, bad.join('; '));
+}
+await go('/missions/9999');
+check('I2 an unknown mission shows a clear message, not a blank page', (await page.locator('main').innerText()).trim().length > 5);
+await go('/nonexistent');
+check('I3 an unknown address shows "Page not found"', await vis(page.getByText('Page not found.')));
 
 check('Z no browser console or page errors', problems.length === 0, problems.slice(0, 3).join(' | '));
 const fail = results.filter((r) => !r.ok);

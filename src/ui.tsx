@@ -18,7 +18,7 @@ export function Card({ title, subtitle, children, actions, className = '', flush
   title?: string; subtitle?: string; children: ReactNode; actions?: ReactNode; className?: string; flush?: boolean;
 }) {
   return (
-    <section className={`rounded-xl border border-slate-200 bg-white shadow-sm ${className}`}>
+    <section className={`min-w-0 rounded-xl border border-slate-200 bg-white shadow-sm ${className}`}>
       {(title || actions) && (
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-5 py-3.5">
           <div>

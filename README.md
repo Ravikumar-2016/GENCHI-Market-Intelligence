@@ -16,6 +16,7 @@ A company abroad that wants to know how its products are priced, stocked and dis
 - **Store observations:** product, brand, price and currency, pack size, stock, shelf placement, promotion, date, notes, photos; search and filters; a warning for near-identical entries.
 - **Market comparison:** min / max / average / median price, price per standard unit, product, brand and store comparison, store price index, availability, coverage, charts.
 - **Evidence:** photo gallery linked to observations, large preview, captions.
+- **About and official links:** an About page and a footer with links to the official toraru website, Instagram and LinkedIn (they open in a new tab). The prototype is presented as an independent internship project, not an official toraru product.
 - **Reports:** executive summary, ten numbered sections, key findings from fixed rules (no AI), limitations, CSV export, print layout for A4 / Save as PDF.
 
 ## Where data is stored
@@ -38,16 +39,17 @@ Design notes:
 - Calculations (src/lib/analytics.js): price per 100 g / kg / 100 ml / litre / piece, median, per-currency statistics (no conversion), product spread, store price index (store price / product average x 100, products seen in 2+ stores), availability %, coverage.
 - Reports: findings and the executive summary come from fixed templates filled with computed numbers; CSV is UTF-8 with BOM and neutralises formula characters.
 
-## Testing (8 December 2026, Windows 11, Node 20.20, Chromium)
-- `npm test`: 25 test cases (the runner reports 26 passing including its helper file), 0 failing. Two of them are regression tests for the multi-tab data-loss defect and for double submission.
+## Testing (8 and 9 December 2026, Windows 11, Node 20.20, Chromium)
+- `npm test`: 25 test cases (the runner reports 26 passing including its helper file), 0 failing, including regression tests for the multi-tab data-loss defect and for double submission.
 - TypeScript check and production build: no errors.
 - Browser test `e2e/e2e.mjs` (fresh profile, built site, demonstration data): 55 of 55 checks.
-- Browser regression and audit test `e2e/audit.mjs` (fresh isolated profile, dedicated fictional records, real forms): 42 of 42 checks, covering empty states, mission creation through the form (including an incomplete form, a double click, refresh, duplicate title), observations in the workspace, completion rules, comparison figures, CSV, report, print layout, two tabs, cascade delete and a 390 px wide screen.
-- Defect found and fixed: a second open tab could overwrite records saved from the first tab (each tab kept an old copy in memory and wrote all of it back). Every change now re-reads the stored records first and calls are processed one at a time. The regression tests fail on the old code and pass on the new.
-- **Not tested:** Firefox, Safari, real phones, screen readers or a formal accessibility audit, large data, storage quota limits, real camera photos (a 1x1 PNG and SVG placeholders were used), HEIC, macOS and Linux. No real customer or worker has used it.
+- Browser regression and audit test `e2e/audit.mjs` (fresh isolated profile, dedicated fictional records, real forms): 50 of 50 checks. It covers empty states, the official links and About page, mission creation through the form (incomplete form, double click, refresh, duplicate title), observations in the workspace, completion rules, comparison figures, CSV, report with photo, print layout, two tabs, cascade delete, every page by direct link on desktop and on a 390 px wide screen, and unknown addresses.
+- Both browser tests were also run against the deployed site after the final update.
+- Defects found and fixed: (1) a second open tab could overwrite records saved from the first tab; every change now re-reads the stored records first and calls run one at a time; (2) mission form errors were easy to miss (now marked, focused and explained next to the button); (3) on a phone the comparison page could scroll sideways because a wide table stretched the page; tables now scroll inside their own box.
+- Not covered by the tests: other browsers, real phones, screen readers, very large data, real camera photographs and HEIC.
 
 ## Known limitations
-Per-browser data without sync; no login or roles; one currency at a time (no conversion); HEIC photos must be converted first; browser storage quota applies; sample data is fictional; demand, pricing and in-store photography rules are unknown.
+Per-browser data without sync; no login or roles; one currency at a time (no conversion); HEIC photos must be converted first; browser storage quota applies; sample data is fictional.
 
 ## Developer setup
 Requires Node.js 20.19 or newer.
